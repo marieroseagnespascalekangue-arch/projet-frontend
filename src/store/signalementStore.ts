@@ -1,0 +1,73 @@
+// src/store/signalementStore.ts
+// Store partagé Zustand — synchronise les signalements citoyens avec les patients médicaux
+
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+// ─── TYPES ────────────────────────────────────────────────────────────────────
+export interface SignalementCitoyen {
+  id: string;
+  // Identité citoyen
+  prenom: string;
+  nom: string;
+  tranche: string;        // ex: "18-30 ans"
+  zone: string;           // quartier
+  // Données médicales
+  symptomes: string[];    // ids des symptômes sélectionnés
+  symptomesLabels: string[]; // labels lisibles
+  duree: string;          // "1j", "2-3", "4-7", "7+"
+  dureeLabel: string;     // ex: "2-3 Jours"
+  intensite: string;      // "leger", "modere", "severe", "extreme"
+  intensiteLabel: string; // ex: "Modérée"
+  notes: string;
+  // Méta
+  dateSignalement: string;
+  statut: "nouveau" | "en_traitement" | "traite";
+  // Converti en patient médical ?
+  convertedToPatientId?: string;
+}
+
+interface SignalementStore {
+  signalements: SignalementCitoyen[];
+  addSignalement: (s: Omit<SignalementCitoyen, "id" | "dateSignalement" | "statut">) => string;
+  updateStatut: (id: string, statut: SignalementCitoyen["statut"], patientId?: string) => void;
+  clearSignalements: () => void;
+}
+
+export const useSignalementStore = create<SignalementStore>()(
+  persist(
+    (set, get) => ({
+      signalements: [],
+
+      addSignalement: (data) => {
+        const id = `SIG-${Date.now()}`;
+        const now = new Date();
+        const dateSignalement = now.toLocaleDateString("fr-FR", {
+          day: "2-digit", month: "short", year: "numeric",
+          hour: "2-digit", minute: "2-digit",
+        });
+        const newS: SignalementCitoyen = {
+          ...data,
+          id,
+          dateSignalement,
+          statut: "nouveau",
+        };
+        set(state => ({ signalements: [newS, ...state.signalements] }));
+        return id;
+      },
+
+      updateStatut: (id, statut, patientId) => {
+        set(state => ({
+          signalements: state.signalements.map(s =>
+            s.id === id ? { ...s, statut, convertedToPatientId: patientId ?? s.convertedToPatientId } : s
+          ),
+        }));
+      },
+
+      clearSignalements: () => set({ signalements: [] }),
+    }),
+    {
+      name: "kanda-palu-signalements", // clé localStorage
+    }
+  )
+);
