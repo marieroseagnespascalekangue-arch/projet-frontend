@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { authAPI } from "@/lib/api";
 import {
   Eye, EyeOff, Lock, Mail, User, ArrowRight, Shield,
   Sparkles, CheckCircle, Activity, Stethoscope, Hash,
@@ -143,6 +145,7 @@ function CitizenRegister() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const router = useRouter();
 
   const upd = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF(p => ({ ...p, [k]: e.target.value }));
 
@@ -156,17 +159,27 @@ function CitizenRegister() {
   };
 
   const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const e = validate();
-    if (Object.keys(e).length) { setErrors(e); return; }
-    setErrors({});
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 1200)); // remplacer par authService.register(f)
-    setLoading(false);
+  ev.preventDefault();
+  if (!validate()) return;
+  setLoading(true);
+  try {
+    const res = await authAPI.register({
+      name: `${f.nom}`,
+      email: f.email,
+      password: f.password,
+      password_confirmation: f.confirm,
+      role: "citoyen",
+    });
+    localStorage.setItem("kanda_token", res.token);
+    localStorage.setItem("kanda_user", JSON.stringify(res.user));
     setDone(true);
-    setTimeout(() => { window.location.href = "/citoyen/accueil"; }, 900);
-  };
-
+    setTimeout(() => router.push("/citoyen/accueil"), 1500);
+  } catch (err: any) {
+    setErrors({ general: err.message });
+  } finally {
+    setLoading(false);
+  }
+};
   if (done) return <SuccessFlash message="Compte créé !" color="bg-gradient-to-br from-sky-400 to-blue-600" />;
 
   return (
@@ -196,20 +209,26 @@ function CitizenLogin() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const router = useRouter();
 
   const upd = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF(p => ({ ...p, [k]: e.target.value }));
 
   const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    if (!f.email || !f.password) { setError("Veuillez remplir tous les champs."); return; }
-    setError("");
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 1100)); // remplacer par authService.login(f)
-    setLoading(false);
+  ev.preventDefault();
+  if (!f.email || !f.password) { setError("Veuillez remplir tous les champs."); return; }
+  setLoading(true);
+  try {
+    const res = await authAPI.login({ email: f.email, password: f.password });
+    localStorage.setItem("kanda_token", res.token);
+    localStorage.setItem("kanda_user", JSON.stringify(res.user));
     setDone(true);
-    setTimeout(() => { window.location.href = "/citoyen/accueil"; }, 700);
-  };
-
+    setTimeout(() => router.push("/citoyen/accueil"), 1500);
+  } catch (err: any) {
+    setError(err.message || "Identifiants incorrects.");
+  } finally {
+    setLoading(false);
+  }
+};
   if (done) return <SuccessFlash message="Connexion réussie !" color="bg-gradient-to-br from-sky-400 to-blue-600" />;
 
   return (
@@ -247,6 +266,8 @@ function MedicalRegister() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
 
   const upd = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF(p => ({ ...p, [k]: e.target.value }));
 
@@ -262,17 +283,32 @@ function MedicalRegister() {
     return e;
   };
 
-  const submit = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    const e = validate();
-    if (Object.keys(e).length) { setErrors(e); return; }
-    setErrors({});
-    setLoading(true);
-    await new Promise(r => setTimeout(r, 1400)); // remplacer par authService.registerMedical(f)
-    setLoading(false);
+ const submit = async (ev: React.FormEvent) => {
+  ev.preventDefault();
+  if (!f.email || !f.password) { setError("Veuillez remplir tous les champs."); return; }
+  setLoading(true);
+  try {
+    const res = await authAPI.register({
+      name: `${f.prenom} ${f.nom}`,
+      email: f.email,
+      password: f.password,
+      password_confirmation: f.confirm,
+      role: "medecin",
+      matricule: f.matricule,
+      specialite: f.specialite,
+      departement: f.departement,
+    });
+    localStorage.setItem("kanda_token", res.token);
+    localStorage.setItem("kanda_user", JSON.stringify(res.user));
     setDone(true);
-    setTimeout(() => { window.location.href = "/medical/dashboard"; }, 900);
-  };
+    setTimeout(() => router.push("/medical/dashboard"), 1500);
+  } catch (err: any) {
+    setError(err.message || "Erreur lors de la création du compte.");
+    setErrors(prev => ({ ...prev, general: err.message }));
+  } finally {
+    setLoading(false);
+  }
+};
 
   if (done) return <SuccessFlash message="Compte médical créé !" color="bg-gradient-to-br from-emerald-400 to-teal-600" />;
 
@@ -327,10 +363,17 @@ function MedicalLogin() {
     if (!f.email || !f.password) { setError("Veuillez remplir tous les champs."); return; }
     setError("");
     setLoading(true);
-    await new Promise(r => setTimeout(r, 1100)); // remplacer par authService.loginMedical(f)
-    setLoading(false);
-    setDone(true);
-    setTimeout(() => { window.location.href = "/medical/dashboard"; }, 700);
+    try {
+      const res = await authAPI.login({ email: f.email, password: f.password });
+      localStorage.setItem("kanda_token", res.token);
+      localStorage.setItem("kanda_user", JSON.stringify(res.user));
+      setDone(true);
+      setTimeout(() => { window.location.href = "/medical/dashboard"; }, 700);
+    } catch (err: any) {
+      setError(err.message || "Identifiants incorrects.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (done) return <SuccessFlash message="Accès autorisé !" color="bg-gradient-to-br from-emerald-400 to-teal-600" />;
@@ -369,6 +412,7 @@ export default function AuthPage() {
   const [space, setSpace] = useState<Space>("citizen");
   const [mode, setMode] = useState<AuthMode>("register");
   const mounted = useMounted();
+  const router = useRouter(); // ✅ ajouter cette ligne
 
   const isCitizen = space === "citizen";
   const accentGrad = isCitizen ? "from-sky-500 to-blue-600" : "from-emerald-500 to-teal-600";

@@ -12,6 +12,7 @@ import {
   Star, Users, Calendar, MapPin, Bell, Filter,
   ArrowLeft,
 } from "lucide-react";
+import { useSignalementStore } from "@/store/signalementStore";
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
 const alerts = [
@@ -103,6 +104,8 @@ const faqs = [
   { q: "À quelle fréquence le niveau d'alerte est-il mis à jour ?",     a: "Les niveaux d'alerte sont mis à jour en temps réel. Les données proviennent de 127 sites de dépistage communautaires et sont consolidées toutes les 4 heures.",                           icon: Activity,      color: "#a78bfa" },
   { q: "Comment accéder aux ressources médicales professionnelles ?",   a: "Les professionnels de santé peuvent créer un compte médical certifié via l'Espace Médical. Après vérification de votre numéro professionnel, vous aurez accès aux données détaillées.",   icon: FlaskConical,  color: "#f472b6" },
 ];
+
+// small helper to render upcoming appointments section later
 
 const stats = [
   { icon: BookOpen,  value: "120+",  label: "Articles vérifiés",     color: "#38bdf8" },
@@ -225,6 +228,9 @@ export default function SantePage() {
   const [activeCategory, setActiveCategory] = useState("Tous");
   const [mounted, setMounted] = useState(false);
   const [expandedArticle, setExpandedArticle] = useState<number | null>(null);
+  // Show upcoming appointments for citizen signalements (simplified)
+  const { signalements } = useSignalementStore();
+  const upcoming = signalements.filter(s => s.appointment && s.statut !== "traite");
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 80); return () => clearTimeout(t); }, []);
 
@@ -348,6 +354,24 @@ export default function SantePage() {
               </div>
             ))}
           </div>
+          {/* Upcoming appointments pulled from signalement store */}
+          {upcoming.length > 0 && (
+            <div className="mb-6 rounded-2xl border border-white/6 p-4 bg-white/[0.02]">
+              <p className="text-[10px] font-black tracking-[0.15em] uppercase text-cyan-400 mb-2">Rendez-vous</p>
+              <h3 className="text-lg font-black text-white mb-2">Prochains rendez-vous</h3>
+              <div className="space-y-2">
+                {upcoming.map(s => (
+                  <div key={s.id} className="flex items-center justify-between rounded-xl p-3 border border-white/6" style={{ background: "rgba(255,255,255,0.02)" }}>
+                    <div>
+                      <p className="text-sm font-bold text-white">{s.prenom} {s.nom}</p>
+                      <p className="text-xs text-slate-400">{s.appointment?.scheduledAt} — {s.appointment?.note}</p>
+                    </div>
+                    <div className="text-xs text-slate-500">Statut: {s.statut}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row gap-3 max-w-2xl">
             <div className="relative flex-1">
               <div className="absolute inset-0 rounded-2xl blur-lg opacity-15" style={{ background: "linear-gradient(90deg,#38bdf8,#818cf8)" }} />

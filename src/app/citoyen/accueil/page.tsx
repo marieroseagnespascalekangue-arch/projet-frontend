@@ -92,12 +92,22 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
         {!collapsed && <span>Réduire</span>}
       </button>
 
-      {/* Logout */}
+      {/* ✅ Logout fonctionnel — nettoie le store et redirige */}
       <div className="px-3 pb-6 border-t border-white/10 pt-3">
-        <button className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-red-400/70 hover:text-red-300 hover:bg-red-500/10 transition text-sm font-medium ${collapsed ? "justify-center" : ""}`}>
+        <Link
+          href="/citoyen/deconnexion"
+          onClick={() => {
+            // Pré-nettoyage au clic pour éviter que les données persistent
+            if (typeof window !== "undefined") {
+              localStorage.removeItem("kanda-palu-user");
+              localStorage.removeItem("kanda-palu-signalements");
+            }
+          }}
+          className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-red-400/70 hover:text-red-300 hover:bg-red-500/10 transition text-sm font-medium ${collapsed ? "justify-center" : ""}`}
+        >
           <LogOut size={17} className="flex-shrink-0" />
           {!collapsed && <span>Déconnexion</span>}
-        </button>
+        </Link>
       </div>
     </aside>
   );

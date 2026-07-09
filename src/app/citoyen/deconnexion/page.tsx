@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -7,7 +7,30 @@ import {
   Home, ArrowLeft, Lock, User, Clock,
 } from "lucide-react";
 
-// ─── PARTICLE (étoile flottante) ──────────────────────────────────────────────
+// Particles fixes pour éviter l'hydration mismatch SSR/client
+// ✅ Valeurs fixes (pas de Math.random au render) — calculées une seule fois côté client
+const FIXED_PARTICLES = [
+  { id: 0,  x: 12.4,  delay: 0.3,  size: 3.2 },
+  { id: 1,  x: 25.8,  delay: 1.1,  size: 4.5 },
+  { id: 2,  x: 38.2,  delay: 2.4,  size: 2.8 },
+  { id: 3,  x: 51.6,  delay: 0.7,  size: 5.1 },
+  { id: 4,  x: 64.3,  delay: 3.2,  size: 3.7 },
+  { id: 5,  x: 77.9,  delay: 1.8,  size: 4.2 },
+  { id: 6,  x: 89.1,  delay: 2.9,  size: 2.5 },
+  { id: 7,  x: 7.5,   delay: 0.5,  size: 4.8 },
+  { id: 8,  x: 33.7,  delay: 1.6,  size: 3.4 },
+  { id: 9,  x: 46.2,  delay: 3.8,  size: 5.3 },
+  { id: 10, x: 58.9,  delay: 0.2,  size: 2.9 },
+  { id: 11, x: 71.4,  delay: 2.1,  size: 4.1 },
+  { id: 12, x: 84.6,  delay: 1.4,  size: 3.6 },
+  { id: 13, x: 19.3,  delay: 3.5,  size: 4.9 },
+  { id: 14, x: 42.7,  delay: 0.9,  size: 2.7 },
+  { id: 15, x: 55.1,  delay: 2.6,  size: 5.0 },
+  { id: 16, x: 67.8,  delay: 1.3,  size: 3.3 },
+  { id: 17, x: 93.5,  delay: 3.1,  size: 4.4 },
+];
+
+// ─── PARTICLE ─────────────────────────────────────────────────────────────────
 function Particle({ delay, x, size }: { delay: number; x: number; size: number }) {
   return (
     <div
@@ -15,8 +38,8 @@ function Particle({ delay, x, size }: { delay: number; x: number; size: number }
       style={{
         left: `${x}%`,
         bottom: "-10px",
-        width: size,
-        height: size,
+        width: `${size}px`,
+        height: `${size}px`,
         background: "rgba(56,189,248,0.4)",
         animation: `floatUp ${3 + delay}s ease-in infinite`,
         animationDelay: `${delay}s`,
@@ -55,33 +78,30 @@ export default function DeconnexionPage() {
   const [phase, setPhase] = useState<"confirm" | "loading" | "done">("confirm");
   const [countdown, setCountdown] = useState(5);
   const [mounted, setMounted] = useState(false);
-  const [particles] = useState(() =>
-    Array.from({ length: 18 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      delay: Math.random() * 4,
-      size: 2 + Math.random() * 4,
-    }))
-  );
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 60); return () => clearTimeout(t); }, []);
 
-  // Countdown après déconnexion
+  // ✅ Redirection vers /auth (page de connexion principale)
   useEffect(() => {
     if (phase !== "done") return;
-    if (countdown <= 0) { router.push("/auth"); return; }
+    if (countdown <= 0) {
+      router.push("/");
+      return;
+    }
     const t = setTimeout(() => setCountdown(c => c - 1), 1000);
     return () => clearTimeout(t);
   }, [phase, countdown, router]);
 
+  // ✅ Nettoyage complet du localStorage + cookies
   const handleLogout = async () => {
     setPhase("loading");
-    // Simuler appel API logout — remplacer par authService.logout()
     await new Promise(r => setTimeout(r, 1800));
-    // Nettoyer le localStorage
     if (typeof window !== "undefined") {
+      // Nettoyer tous les stores KANDA PALU
       localStorage.removeItem("kanda-palu-user");
-      localStorage.removeItem("rh_token");
+      localStorage.removeItem("kanda-palu-signalements");
+      localStorage.removeItem("kanda-palu-medical");
+      // Nettoyer cookies
       document.cookie = "rh_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
       document.cookie = "rh_user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
     }
@@ -102,8 +122,10 @@ export default function DeconnexionPage() {
           style={{ background: "radial-gradient(circle,#38bdf8,transparent 70%)", animationDuration: "6s" }} />
         <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full blur-3xl opacity-[0.05] animate-pulse"
           style={{ background: "radial-gradient(circle,#ef4444,transparent 70%)", animationDuration: "8s", animationDelay: "2s" }} />
-        {/* Particles flottantes */}
-        {particles.map(p => <Particle key={p.id} x={p.x} delay={p.delay} size={p.size} />)}
+        {/* ✅ Particles fixes — pas de Math.random pour éviter l'hydration mismatch */}
+        {mounted && FIXED_PARTICLES.map(p => (
+          <Particle key={p.id} x={p.x} delay={p.delay} size={p.size} />
+        ))}
         {/* Noise */}
         <div className="absolute inset-0 opacity-[0.018]"
           style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`, backgroundSize: "128px" }} />
@@ -283,15 +305,16 @@ export default function DeconnexionPage() {
                 ))}
               </div>
 
+              {/* ✅ Redirige vers la page de connexion principale (racine) */}
               <Link
-                href="/citoyen/auth"
+                href="/"
                 className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl font-black text-sm text-white transition-all hover:scale-[1.01] active:scale-[0.98]"
                 style={{
                   background: "linear-gradient(135deg,#0ea5e9,#2563eb)",
                   boxShadow: "0 8px 24px rgba(14,165,233,0.3)",
                 }}
               >
-                <User size={15} /> Se reconnecter
+                <User size={15} /> Se connecter
               </Link>
             </div>
           )}

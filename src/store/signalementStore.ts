@@ -3,6 +3,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { authAPI } from "../lib/api";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 export interface SignalementCitoyen {
@@ -25,12 +26,15 @@ export interface SignalementCitoyen {
   statut: "nouveau" | "en_traitement" | "traite";
   // Converti en patient médical ?
   convertedToPatientId?: string;
+  // Rendez-vous planifié par le personnel médical (optionnel)
+  appointment?: { scheduledAt: string; note?: string; scheduledBy?: string } | null;
 }
 
 interface SignalementStore {
   signalements: SignalementCitoyen[];
   addSignalement: (s: Omit<SignalementCitoyen, "id" | "dateSignalement" | "statut">) => string;
   updateStatut: (id: string, statut: SignalementCitoyen["statut"], patientId?: string) => void;
+  setAppointment: (id: string, appointment: { scheduledAt: string; note?: string; scheduledBy?: string } | null) => void;
   clearSignalements: () => void;
 }
 
@@ -63,6 +67,30 @@ export const useSignalementStore = create<SignalementStore>()(
           ),
         }));
       },
+
+          setAppointment: async (id, appointment) => {
+            // optimistic update (keep previous state for rollback)
+            const prev = get().signalements;
+            set(state => ({
+              signalements: state.signalements.map(s =>
+                s.id === id ? { ...s, appointment } : s
+              ),
+            }));
+
+            // persist to backend if appointment provided
+            if (appointment) {
+              try {
+                // only include signalement route when id is a signalement
+                const payload = { scheduledAt: appointment.scheduledAt, note: appointment.note };
+                await authAPI.createAppointment(id, payload);
+              } catch (e) {
+                console.error('Failed to persist appointment', e);
+                // rollback optimistic update
+                set({ signalements: prev });
+                throw e;
+              }
+            }
+          },
 
       clearSignalements: () => set({ signalements: [] }),
     }),

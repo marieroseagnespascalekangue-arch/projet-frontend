@@ -81,10 +81,14 @@ function LeafletMap({ etablissements, selected, onSelect, userPos }: {
   const markersRef = useRef<any[]>([]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || mapInstance.current) return;
+    if (typeof window === "undefined") return;
 
-    // Dynamic import de Leaflet (évite SSR)
-    import("leaflet").then((L) => {
+    let cancelled = false;
+
+    const init = async () => {
+      const mod = await import("leaflet");
+      const L = (mod && (mod as any).default) ? (mod as any).default : mod;
+
       // Fix icônes Leaflet
       delete (L.Icon.Default.prototype as any)._getIconUrl;
       L.Icon.Default.mergeOptions({
@@ -93,9 +97,26 @@ function LeafletMap({ etablissements, selected, onSelect, userPos }: {
         shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
       });
 
-      if (!mapRef.current) return;
+      if (!mapRef.current || mapInstance.current || cancelled) return;
 
-      const map = L.map(mapRef.current, {
+      // If a previous Leaflet map somehow remains attached to the container (HMR/StrictMode), try to remove it
+      if ((mapRef.current as any)._leaflet_id) {
+        try {
+          // If there is a map instance stored, remove it
+          if (mapInstance.current) {
+            mapInstance.current.remove();
+            mapInstance.current = null;
+          } else {
+            // Otherwise attempt to create a temporary map and remove it to clear the container
+            const tmp = L.map(mapRef.current as HTMLElement);
+            tmp.remove();
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      const map = L.map(mapRef.current as HTMLElement, {
         center: [4.0511, 9.7085],
         zoom: 13,
         zoomControl: false,
@@ -132,10 +153,9 @@ function LeafletMap({ etablissements, selected, onSelect, userPos }: {
           .on("click", () => onSelect(etab.id));
         markersRef.current.push({ id: etab.id, marker });
       });
+    };
 
-      // Cleanup
-      return () => { map.remove(); mapInstance.current = null; };
-    });
+    init();
 
     // Charger le CSS Leaflet
     if (!document.querySelector("#leaflet-css")) {
@@ -145,6 +165,16 @@ function LeafletMap({ etablissements, selected, onSelect, userPos }: {
       link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
       document.head.appendChild(link);
     }
+
+    return () => {
+      cancelled = true;
+      if (mapInstance.current) {
+        try { mapInstance.current.remove(); } catch (e) { /* ignore */ }
+        mapInstance.current = null;
+      }
+      // cleanup markers array
+      markersRef.current = [];
+    };
   }, []);
 
   // Marqueur position utilisateur

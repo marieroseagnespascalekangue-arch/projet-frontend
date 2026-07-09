@@ -294,7 +294,7 @@ function MedicalSidebar({ collapsed, setCollapsed, nomComplet, initiales, specia
           <ChevronLeft size={15} className={`transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`} />
           {!collapsed && <span>Réduire</span>}
         </button>
-        <Link href="/medical/auth"
+        <Link href="/medical/deconnexion"
           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/60 hover:text-red-300 hover:bg-red-500/8 transition text-xs font-semibold ${collapsed ? "justify-center" : ""}`}>
           <LogOut size={15} />{!collapsed && <span>Déconnexion</span>}
         </Link>
@@ -483,8 +483,15 @@ export default function MedicalParametresPage() {
 
             <div className="mt-4 pt-4 border-t border-white/6">
               <Link href="/medical/deconnexion"
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/70 hover:text-red-300 hover:bg-red-500/8 transition-all text-xs font-semibold">
-                <LogOut size={15} /> Se déconnecter
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    localStorage.removeItem("kanda-palu-medical");
+                    localStorage.removeItem("kanda-palu-signalements");
+                    localStorage.removeItem("kanda-palu-user");
+                  }
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400/60 hover:text-red-300 hover:bg-red-500/8 transition text-xs font-semibold">
+                <LogOut size={15} /><span>Déconnexion</span>
               </Link>
             </div>
           </aside>
