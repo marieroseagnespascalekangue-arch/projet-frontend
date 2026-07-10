@@ -920,12 +920,8 @@ export default function PatientsPage() {
   // ✅ Signalements citoyens → convertis automatiquement en patients
   const { signalements, updateStatut: updateSignalementStatut } = useSignalementStore();
 
-  // Convertir les signalements non encore traités en patients
-  useEffect(() => {
-    const nouveaux = signalements.filter(s => s.statut === "nouveau" && !s.convertedToPatientId);
-    if (nouveaux.length === 0) return;
-
-    const converted: Patient[] = nouveaux.map(sig => {
+  // Helper function to convert a signalement to a patient
+  const convertSignalementToPatient = (sig: SignalementCitoyen): Patient => {
       const symptomesStr = sig.symptomesLabels.join(", ");
       // Diagnostic déduit des symptômes
       const diagnostic = sig.symptomes.includes("fievre") && sig.symptomes.includes("frissons")
@@ -984,20 +980,40 @@ export default function PatientsPage() {
         ],
       };
 
-      // Marquer le signalement comme traité
-      updateSignalementStatut(sig.id, "en_traitement", p.id);
       return p;
-    });
+    };
 
-    if (converted.length > 0) {
-      setPatients(prev => {
-        // Éviter les doublons
-        const existingIds = new Set(prev.map(p => p.id));
-        const vraimentNouveaux = converted.filter(p => !existingIds.has(p.id));
-        return vraimentNouveaux.length > 0 ? [...vraimentNouveaux, ...prev] : prev;
+    // Convertir les signalements non encore traités + reconvertir les déjà traités
+    useEffect(() => {
+      const nouveaux = signalements.filter(s => s.statut === "nouveau" && !s.convertedToPatientId);
+      const dejaConvertis = signalements.filter(s => s.convertedToPatientId);  // Signalements déjà convertis → persistés après refresh
+      
+      if (nouveaux.length === 0 && dejaConvertis.length === 0) return;
+
+      const converted: Patient[] = [];
+      
+      // Convertir les nouveaux signalements
+      nouveaux.forEach(sig => {
+        const p = convertSignalementToPatient(sig);
+        converted.push(p);
+        updateSignalementStatut(sig.id, "en_traitement", p.id);
       });
-    }
-  }, [signalements, updateSignalementStatut]);
+      
+      // Reconvertir les signalements déjà convertis (après refresh)
+      dejaConvertis.forEach(sig => {
+        const p = convertSignalementToPatient(sig);
+        converted.push(p);
+      });
+
+      if (converted.length > 0) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setPatients(prev => {
+          const existingIds = new Set(prev.map(p => p.id));
+          const vraimentNouveaux = converted.filter(p => !existingIds.has(p.id));
+          return vraimentNouveaux.length > 0 ? [...vraimentNouveaux, ...prev] : prev;
+        });
+      }
+    }, [signalements, updateSignalementStatut]);
 
   useEffect(() => { const t = setTimeout(() => setMounted(true), 80); return () => clearTimeout(t); }, []);
 

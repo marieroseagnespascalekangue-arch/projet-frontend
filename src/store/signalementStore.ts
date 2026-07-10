@@ -71,6 +71,8 @@ export const useSignalementStore = create<SignalementStore>()(
           setAppointment: async (id, appointment) => {
             // optimistic update (keep previous state for rollback)
             const prev = get().signalements;
+            const sig = get().signalements.find(s => s.id === id);
+            
             set(state => ({
               signalements: state.signalements.map(s =>
                 s.id === id ? { ...s, appointment } : s
@@ -80,7 +82,13 @@ export const useSignalementStore = create<SignalementStore>()(
             // persist to backend if appointment provided
             if (appointment) {
               try {
-                // only include signalement route when id is a signalement
+                // Only call API for signalements that have been persisted (have convertedToPatientId)
+                // Local signalements without convertedToPatientId stay in localStorage only
+                if (id.startsWith('SIG-') && !sig?.convertedToPatientId) {
+                  // This is a local signalement, don't call the API
+                  return;
+                }
+                
                 const payload = { scheduledAt: appointment.scheduledAt, note: appointment.note };
                 await authAPI.createAppointment(id, payload);
               } catch (e) {
