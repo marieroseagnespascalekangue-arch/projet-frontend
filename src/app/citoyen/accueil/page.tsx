@@ -1,16 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Home, AlertTriangle, Heart, Activity, Settings, LogOut,
   MapPin, CheckCircle, Wind, Flower2, ClipboardList, Map,
-  ChevronRight, Bell, TrendingUp, User, ChevronLeft,
+  ChevronRight, Bell, TrendingUp, User, ChevronLeft, Menu,
 } from "lucide-react";
 // ✅ Import du store global
 import { useUserStore, getInitials, getFullName } from "@/store/userStore";
 
 // ─── SIDEBAR ──────────────────────────────────────────────────────────────────
-function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (v: boolean) => void }) {
+function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }: { collapsed: boolean; setCollapsed: (v: boolean) => void; mobileOpen: boolean; setMobileOpen: (v: boolean) => void }) {
   const [active, setActive] = useState("accueil");
   // ✅ Lecture du profil depuis le store
   const { profile } = useUserStore();
@@ -25,7 +25,7 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
 
   return (
     <aside
-      className={`fixed left-0 top-0 h-full z-40 flex flex-col transition-all duration-300 ease-in-out ${collapsed ? "w-20" : "w-64"}`}
+      className={`fixed left-0 top-0 h-full z-50 flex flex-col transition-all duration-300 ease-in-out ${collapsed ? "w-20" : "w-64"} ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       style={{ background: "linear-gradient(175deg,#0f1f35 0%,#1a3a5c 55%,#0d2840 100%)", boxShadow: "4px 0 32px rgba(0,0,0,0.22)" }}
     >
       {/* Logo */}
@@ -70,7 +70,7 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
         {links.map(({ id, href, label, icon: Icon }) => {
           const isActive = active === id;
           return (
-            <Link key={id} href={href} onClick={() => setActive(id)}
+            <Link key={id} href={href} onClick={() => { setActive(id); if (window.innerWidth < 1024) setMobileOpen(false); }}
               className={`group flex items-center gap-3 rounded-xl px-3 py-3 transition-all duration-200 relative ${collapsed ? "justify-center" : ""} ${isActive ? "bg-[#1a6eb5] text-white shadow-lg shadow-blue-900/30" : "text-blue-200/60 hover:text-white hover:bg-white/8"}`}>
               {isActive && <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-cyan-400 rounded-r-full" />}
               <Icon size={18} className={`flex-shrink-0 ${isActive ? "text-white" : "text-blue-300/70 group-hover:text-white"}`} />
@@ -116,24 +116,40 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
 // ─── PAGE PRINCIPALE ──────────────────────────────────────────────────────────
 export default function CitoyenHome() {
   const [collapsed, setCollapsed] = useState(false);
-  const sideW = collapsed ? 80 : 256;
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // ✅ Lecture du profil depuis le store
   const { profile } = useUserStore();
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) setMobileMenuOpen(false);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const trending = ["#SaisonGrippe2024","#AlimentationSaine","#SensibilisationSanteMentale","#VaccinsVoyage","#YogaCommunautaire"];
 
   return (
-    <div className="min-h-screen bg-[#f0f5fb] flex">
-      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
+    <div className="min-h-screen bg-[#f0f5fb] flex flex-col lg:flex-row">
+      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} mobileOpen={mobileMenuOpen} setMobileOpen={setMobileMenuOpen} />
+      {mobileMenuOpen && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} />}
 
-      <main className="flex-1 transition-all duration-300 ease-in-out overflow-y-auto" style={{ marginLeft: sideW }}>
+      <main className={`flex-1 w-full transition-all duration-300 ease-in-out overflow-y-auto ml-0 ${collapsed ? "lg:ml-[80px]" : "lg:ml-[256px]"}`}>
         {/* Top bar */}
         <div className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-gray-100 px-6 py-3 flex items-center justify-between">
           <div>
             <h1 className="text-base font-bold text-[#0f1f35]">Tableau de bord citoyen</h1>
-            <p className="text-xs text-gray-400">Mis à jour aujourd'hui à 08h42</p>
+            <p className="text-xs text-gray-400">Mis à jour aujourd&apos;hui à 08h42</p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 rounded-xl bg-gray-50 hover:bg-gray-100 transition border border-gray-100"
+            >
+              <Menu size={17} className="text-gray-600" />
+            </button>
             <button className="relative p-2 rounded-xl bg-gray-50 hover:bg-gray-100 transition border border-gray-100">
               <Bell size={17} className="text-gray-500" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#1a6eb5] rounded-full" />
@@ -150,7 +166,7 @@ export default function CitoyenHome() {
           </div>
         </div>
 
-        <div className="px-6 py-6 space-y-5 max-w-3xl">
+        <div className="px-4 py-4 sm:px-6 sm:py-6 space-y-5 max-w-3xl">
           {/* ✅ Greeting avec prénom mis à jour */}
           <div>
             <p className="text-[#1a6eb5] font-semibold text-lg">Bonjour, {profile.prenom} 👋</p>
@@ -163,7 +179,7 @@ export default function CitoyenHome() {
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {[
               { label: "Signalements",    value: "12", color: "from-blue-500 to-blue-600",       icon: ClipboardList },
               { label: "Alertes actives", value: "0",  color: "from-green-400 to-emerald-500",   icon: CheckCircle   },
@@ -193,16 +209,16 @@ export default function CitoyenHome() {
               </div>
             </div>
             <p className="text-sm text-gray-500 leading-relaxed mb-4">
-              Les taux de transmission restent faibles dans votre région. Aucune urgence de santé publique active n'est signalée aujourd'hui.
+              Les taux de transmission restent faibles dans votre région. Aucune urgence de santé publique active n&apos;est signalée aujourd&apos;hui.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="border border-gray-100 rounded-xl px-4 py-3 bg-gray-50/50">
                 <div className="flex items-center gap-1.5 mb-1">
                   <Wind size={13} className="text-blue-400" />
-                  <p className="text-[11px] text-gray-400 font-medium">Qualité de l'air</p>
+                  <p className="text-[11px] text-gray-400 font-medium">Qualité de l&apos;air</p>
                 </div>
                 <p className="text-sm font-bold text-green-500">Bonne</p>
-                <p className="text-[10px] text-gray-400">Qualité de l'air</p>
+                <p className="text-[10px] text-gray-400">Qualité de l&apos;air</p>
               </div>
               <div className="border border-gray-100 rounded-xl px-4 py-3 bg-gray-50/50">
                 <div className="flex items-center gap-1.5 mb-1">
@@ -234,7 +250,7 @@ export default function CitoyenHome() {
                 <Map size={19} className="text-[#1a6eb5]" />
               </div>
               <p className="font-bold text-gray-800 text-base mb-1">Trouver une clinique</p>
-              <p className="text-sm text-gray-500 leading-relaxed mb-4">Localisez les sites de vaccination et centres de dépistage.</p>
+              <p className="text-sm text-gray-500 leading-relaxed mb-4">Localisez les sites de vaccination et centres de d&eacute;pistage.</p>
               <Link href="/citoyen/carte" className="inline-flex items-center justify-center w-full border-2 border-[#1a2e4a] text-[#1a2e4a] text-xs font-black tracking-widest uppercase rounded-xl py-2.5 hover:bg-[#1a2e4a] hover:text-white transition">
                 RECHERCHER SUR LA CARTE
               </Link>
@@ -252,8 +268,8 @@ export default function CitoyenHome() {
                 { tag: "Statut Local", title: "Spring Allergy Guide",  desc: "How to manage symptoms during the peak pollen season...",        img: "https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?w=400&q=80", tagColor: "text-[#1a6eb5] bg-blue-50"   },
                 { tag: "Update",       title: "Water Quality Report",  desc: "The annual municipal water safety audit results are now public...",img: "https://images.unsplash.com/photo-1530026405186-ed1f139313f8?w=400&q=80", tagColor: "text-emerald-600 bg-emerald-50" },
               ].map((a) => (
-                <div key={a.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex">
-                  <img src={a.img} alt={a.title} className="w-28 h-28 object-cover flex-shrink-0" />
+                <div key={a.title} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col sm:flex-row">
+                  <img src={a.img} alt={a.title} className="w-full h-32 sm:w-28 sm:h-28 object-cover flex-shrink-0" />
                   <div className="p-4 flex flex-col justify-center">
                     <span className={`text-[10px] font-black tracking-widests uppercase px-2 py-0.5 rounded-full w-fit mb-1.5 ${a.tagColor}`}>{a.tag}</span>
                     <p className="font-bold text-gray-800 text-sm leading-snug">{a.title}</p>

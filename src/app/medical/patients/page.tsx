@@ -455,7 +455,55 @@ function PatientFormModal({ initial, onClose, onSave }: {
 function ViewPatientModal({ patient, onClose, onEdit }: { patient: Patient; onClose: () => void; onEdit: () => void }) {
   const sc = statutCfg[patient.statut];
   const dc = diagnosticColors[patient.diagnostic] ?? "#64748b";
-  const [activeTab, setActiveTab] = useState<"infos"|"constantes"|"historique">("infos");
+  const [activeTab, setActiveTab] = useState<"infos"|"constantes"|"historique"|"rendez-vous">("infos");
+  const [appointmentDate, setAppointmentDate] = useState("");
+  const [appointmentNote, setAppointmentNote] = useState("");
+  const [schedulingLoading, setSchedulingLoading] = useState(false);
+  const [schedulingError, setSchedulingError] = useState("");
+  const [schedulingSuccess, setSchedulingSuccess] = useState("");
+
+  // Get appointment from store if patient id starts with SIG-
+  const { signalements, setAppointment, updateStatut: updateSignalementStatut } = useSignalementStore();
+  const signalement = signalements.find(s => s.id === patient.id);
+
+  const handleScheduleAppointment = async () => {
+    if (!appointmentDate.trim()) {
+      setSchedulingError("Veuillez sélectionner une date et heure.");
+      return;
+    }
+    if (!signalement) {
+      setSchedulingError("Impossibile de trouver le signalement pour ce patient.");
+      return;
+    }
+
+    setSchedulingLoading(true);
+    setSchedulingError("");
+    setSchedulingSuccess("");
+
+    try {
+      await setAppointment(patient.id, {
+        scheduledAt: appointmentDate,
+        note: appointmentNote || undefined,
+        scheduledBy: patient.medecin,
+      });
+      setSchedulingSuccess("Rendez-vous planifié avec succès!");
+      setAppointmentDate("");
+      setAppointmentNote("");
+      setTimeout(() => setSchedulingSuccess(""), 3000);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors de la planification du rendez-vous.";
+      setSchedulingError(message);
+    } finally {
+      setSchedulingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    // Mark signalement as "traite" when doctor views it (hide notification)
+    if (patient.id.startsWith("SIG-") && signalement && signalement.statut !== "traite") {
+      updateSignalementStatut(patient.id, "traite");
+    }
+  }, [patient.id, signalement, updateSignalementStatut]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -489,10 +537,10 @@ function ViewPatientModal({ patient, onClose, onEdit }: { patient: Patient; onCl
 
         {/* Tabs */}
         <div className="flex gap-1 p-2 mx-4 mt-4 rounded-2xl border border-white/6" style={{ background: "rgba(255,255,255,0.02)" }}>
-          {(["infos","constantes","historique"] as const).map(tab => (
+          {(["infos","constantes","historique","rendez-vous"] as const).map(tab => (
             <button key={tab} onClick={() => setActiveTab(tab)}
               className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${activeTab === tab ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md" : "text-slate-500 hover:text-slate-300"}`}>
-              {tab === "infos" ? "Informations" : tab === "constantes" ? "Constantes" : "Historique"}
+              {tab === "infos" ? "Informations" : tab === "constantes" ? "Constantes" : tab === "historique" ? "Historique" : "Rendez-vous"}
             </button>
           ))}
         </div>
@@ -576,6 +624,88 @@ function ViewPatientModal({ patient, onClose, onEdit }: { patient: Patient; onCl
               ))}
             </div>
           )}
+
+          {activeTab === "rendez-vous" && (
+            <div className="space-y-4">
+              {/* Existing appointments */}
+              {signalement?.appointment && (
+                <div className="rounded-2xl border border-emerald-400/25 p-4" style={{ background: "rgba(52,211,153,0.08)" }}>
+                  <p className="text-[10px] font-black text-emerald-400 uppercase mb-2">Rendez-vous confirmé</p>
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "rgba(52,211,153,0.15)", color: "#34d399" }}>
+                      <Calendar size={16}/>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-sm font-bold text-white">{signalement.appointment.scheduledAt}</p>
+                      {signalement.appointment.note && (
+                        <p className="text-xs text-slate-300 mt-1">{signalement.appointment.note}</p>
+                      )}
+                      {signalement.appointment.scheduledBy && (
+                        <p className="text-[10px] text-slate-600 mt-1">Planifié par: {signalement.appointment.scheduledBy}</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Schedule new appointment */}
+              <div className="rounded-2xl border border-white/6 p-4" style={{ background: "rgba(255,255,255,0.02)" }}>
+                <p className="text-[10px] font-black text-slate-500 uppercase mb-3">Planifier un rendez-vous</p>
+                
+                {schedulingError && (
+                  <div className="mb-3 flex items-center gap-2 px-3 py-2 rounded-xl border border-red-400/25 bg-red-400/8 text-red-400 text-xs">
+                    <AlertCircle size={12}/>
+                    {schedulingError}
+                  </div>
+                )}
+                {schedulingSuccess && (
+                  <div className="mb-3 flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-400/25 bg-emerald-400/8 text-emerald-400 text-xs">
+                    <CheckCircle size={12}/>
+                    {schedulingSuccess}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-600 uppercase mb-1.5">Date et heure *</label>
+                    <input
+                      type="datetime-local"
+                      value={appointmentDate}
+                      onChange={(e) => setAppointmentDate(e.target.value)}
+                      disabled={schedulingLoading}
+                      className="w-full bg-white/5 border border-white/8 focus:border-sky-400/40 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-all disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-600 uppercase mb-1.5">Notes (optionnel)</label>
+                    <textarea
+                      value={appointmentNote}
+                      onChange={(e) => setAppointmentNote(e.target.value)}
+                      disabled={schedulingLoading}
+                      placeholder="Ex: Consultation de suivi, examen physique, etc."
+                      className="w-full bg-white/5 border border-white/8 focus:border-sky-400/40 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-600 focus:outline-none transition-all resize-none disabled:opacity-50"
+                      rows={3}
+                    />
+                  </div>
+
+                  <button
+                    onClick={handleScheduleAppointment}
+                    disabled={schedulingLoading || !appointmentDate}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-sm text-white transition-all hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      background: "linear-gradient(135deg,#10b981,#059669)",
+                      boxShadow: "0 4px 16px rgba(16,185,129,0.3)",
+                    }}
+                  >
+                    <Calendar size={14}/>
+                    {schedulingLoading ? "Planification..." : "Confirmer le rendez-vous"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
 
         <div className="flex items-center gap-3 px-6 py-4 border-t border-white/8">
