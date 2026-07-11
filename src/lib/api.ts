@@ -1,5 +1,5 @@
 export const authAPI = {
-  baseUrl: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000",
+  baseUrl: process.env.NEXT_PUBLIC_API_URL || "projet-backend-production.up.railway.app",
 
   async request(path: string, opts: RequestInit = {}) {
     const url = `${this.baseUrl}${path}`;
